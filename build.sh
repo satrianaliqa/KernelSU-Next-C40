@@ -12,19 +12,25 @@ KERNEL_BRANCH="frost-r-oss"
 KSU_REPO="https://github.com/KernelSU-Next/KernelSU-Next.git"
 KSU_COMMIT="e3292239"
 AK3_REPO="https://github.com/osm0sis/AnyKernel3.git"
+CLANG_GIT_REPO="https://github.com/LineageOS/android_prebuilts_clang_kernel_linux-x86_clang-r416183b.git"
 CLANG_URL="https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/android12-release/clang-r416183b.tar.gz"
 
 JOBS="${JOBS:-$(nproc)}"
 
-mkdir -p "${WORK_DIR}" "${OUT_DIR}" "${TOOLCHAIN_DIR}"
+mkdir -p "${WORK_DIR}" "${OUT_DIR}" "${ROOT_DIR}/toolchain"
 
 if [ ! -d "${TOOLCHAIN_DIR}/bin" ]; then
-    echo "[1/5] Downloading AOSP clang-r416183b..."
-    curl -fL "${CLANG_URL}" -o "${WORK_DIR}/clang-r416183b.tar.gz"
-    tar -xzf "${WORK_DIR}/clang-r416183b.tar.gz" -C "${TOOLCHAIN_DIR}"
-    rm -f "${WORK_DIR}/clang-r416183b.tar.gz"
+    echo "[1/6] Downloading AOSP clang-r416183b..."
+    rm -rf "${TOOLCHAIN_DIR}"
+    if ! git clone --depth=1 "${CLANG_GIT_REPO}" "${TOOLCHAIN_DIR}"; then
+        echo "GitHub mirror failed, falling back to android.googlesource.com..."
+        mkdir -p "${TOOLCHAIN_DIR}"
+        curl -fL --retry 3 --retry-delay 5 "${CLANG_URL}" -o "${WORK_DIR}/clang-r416183b.tar.gz"
+        tar -xzf "${WORK_DIR}/clang-r416183b.tar.gz" -C "${TOOLCHAIN_DIR}"
+        rm -f "${WORK_DIR}/clang-r416183b.tar.gz"
+    fi
 else
-    echo "[1/5] Using existing toolchain at ${TOOLCHAIN_DIR}"
+    echo "[1/6] Using existing toolchain at ${TOOLCHAIN_DIR}"
 fi
 
 if [ ! -d "${KERNEL_DIR}/.git" ]; then
