@@ -18,9 +18,10 @@ Repositori ini dibuat agar siapa pun dapat:
 | **Root Solution** | `KernelSU-Next` commit `e3292239` (`33313`, **UAPI v5**) + **SUSFS v2.4.0** |
 | **Manager APK** | Kompatibel dengan **KernelSU-Next Manager v3.4.2 (`33355-5`)** |
 | **Hook Mode** | `CONFIG_KSU_MANUAL_HOOK=y` (Manual Hook) |
-| **Root Hiding** | `CONFIG_KSU_SUSFS=y` (`SUS_PATH`, `SUS_MOUNT`, `SUS_KSTAT`, `SPOOF_UNAME`, `SPOOF_CMDLINE_OR_BOOTCONFIG`, `HIDE_KSU_SUSFS_SYMBOLS`, `OPEN_REDIRECT`, `SUS_MAP`, `PRIORITY_UID_FILTER`, `ENABLE_LOG`) |
+| **Root Hiding** | `CONFIG_KSU_SUSFS=y` (`SUS_PATH`, `SUS_MOUNT`, `SUS_KSTAT`, `SPOOF_UNAME`, `SPOOF_CMDLINE_OR_BOOTCONFIG`, `HIDE_KSU_SUSFS_SYMBOLS`, `OPEN_REDIRECT`, `SUS_MAP`, `PRIORITY_UID_FILTER`, `ENABLE_LOG=n`) |
 | **Metamodule Support** | `CONFIG_OVERLAY_FS=y`, `CONFIG_TMPFS_XATTR=y`, `CONFIG_TMPFS_POSIX_ACL=y` |
-| **Debug Log** | `CONFIG_KSU_DEBUG=n` (bebas spam log di `dmesg`) |
+| **Network & ZRAM** | `TCP BBR` default (`CONFIG_TCP_CONG_BBR=y`, `CONFIG_NET_SCH_FQ=y`, `CONFIG_NET_SCH_FQ_CODEL=y`), `CONFIG_CRYPTO_LZ4HC=y` |
+| **Debug Log** | `CONFIG_KSU_DEBUG=n` & `CONFIG_KSU_SUSFS_ENABLE_LOG=n` (bebas spam log di `dmesg`) |
 
 ### Apa saja yang sudah di-patch?
 
@@ -45,7 +46,16 @@ Repositori ini dibuat agar siapa pun dapat:
 
 ---
 
-## Cara Menggunakan Prebuilt `Image.gz` (Flash via TWRP + `magiskboot`)
+## Cara Flash via TWRP (AnyKernel3 Zip — Direkomendasikan)
+
+1. Unduh `AnyKernel3-pococ40-kernelsu.zip` (dan cek `SHA256SUMS.txt`) dari halaman [Releases](../../releases).
+2. Reboot ke **TWRP**, pilih **Install** → pilih `AnyKernel3-pococ40-kernelsu.zip` → swipe untuk flash.
+   - Script `anykernel.sh` akan otomatis mengganti `Image.gz` pada slot `boot` aktif tanpa menyentuh ramdisk.
+3. Reboot ke sistem, lalu install **KernelSU-Next Manager v3.4.2 (`33355-5`)**.
+
+---
+
+## Cara Menggunakan Prebuilt `Image.gz` (Manual via TWRP + `magiskboot`)
 
 > [!WARNING]
 > **Selalu backup partisi `boot` Anda terlebih dahulu!**
@@ -103,7 +113,8 @@ Repo ini juga menyertakan workflow [`.github/workflows/build.yml`](.github/workf
 ```text
 .
 ├── .github/workflows/build.yml         # GitHub Actions build workflow (opsional)
-├── configs/ksu-next.fragment           # Konfigurasi KernelSU-Next, SUSFS & Shadow Call Stack
+├── anykernel/anykernel.sh              # Konfigurasi AnyKernel3 untuk POCO C40 (frost)
+├── configs/ksu-next.fragment           # Konfigurasi KernelSU-Next, SUSFS, BBR & ZRAM
 ├── patches/
 │   ├── 0001-pococ40-kernelsu-next.patch # Patch kernel Manual Hook, SUSFS v2.4.0 & vendor compat
 │   └── 0002-kernelsu-next-susfs.patch   # Patch integrasi SUSFS v2.4.0 untuk KernelSU-Next

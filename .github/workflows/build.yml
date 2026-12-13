@@ -6,6 +6,7 @@ on:
     branches: [ main ]
     paths:
       - 'build.sh'
+      - 'anykernel/**'
       - 'configs/**'
       - 'patches/**'
       - '.github/workflows/build.yml'
@@ -22,9 +23,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y \
             bc bison build-essential cpio curl flex git libelf-dev \
-            libssl-dev python3 tar xz-utils zlib1g-dev
+            libssl-dev python3 tar xz-utils zip zlib1g-dev
 
-      - name: Build Image.gz
+      - name: Build Image.gz & AnyKernel3 zip
         run: bash ./build.sh
 
       - name: Upload Image.gz artifact
@@ -33,4 +34,5 @@ jobs:
           name: pococ40-kernelsu-Image.gz
           path: |
             Image.gz
+            AnyKernel3-pococ40-kernelsu.zip
             SHA256SUMS.txt

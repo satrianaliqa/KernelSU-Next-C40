@@ -11,6 +11,7 @@ KERNEL_REPO="https://github.com/MiCode/Xiaomi_Kernel_OpenSource.git"
 KERNEL_BRANCH="frost-r-oss"
 KSU_REPO="https://github.com/KernelSU-Next/KernelSU-Next.git"
 KSU_COMMIT="e3292239"
+AK3_REPO="https://github.com/osm0sis/AnyKernel3.git"
 CLANG_URL="https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/android12-release/clang-r416183b.tar.gz"
 
 JOBS="${JOBS:-$(nproc)}"
@@ -84,7 +85,24 @@ make "${MAKE_ARGS[@]}" olddefconfig
 make -j"${JOBS}" "${MAKE_ARGS[@]}" Image.gz
 
 cp -f "${OUT_DIR}/arch/arm64/boot/Image.gz" "${ROOT_DIR}/Image.gz"
-sha256sum "${ROOT_DIR}/Image.gz" > "${ROOT_DIR}/SHA256SUMS.txt"
+
+echo "[6/6] Packaging AnyKernel3 zip..."
+AK3_DIR="${WORK_DIR}/AnyKernel3"
+if [ ! -d "${AK3_DIR}/.git" ]; then
+    git clone --depth=1 "${AK3_REPO}" "${AK3_DIR}"
+fi
+rm -f "${AK3_DIR}/Image.gz" "${ROOT_DIR}/AnyKernel3-pococ40-kernelsu.zip"
+cp -f "${ROOT_DIR}/anykernel/anykernel.sh" "${AK3_DIR}/anykernel.sh"
+cp -f "${ROOT_DIR}/Image.gz" "${AK3_DIR}/Image.gz"
+(
+    cd "${AK3_DIR}"
+    zip -r9 "${ROOT_DIR}/AnyKernel3-pococ40-kernelsu.zip" . -x ".git*" "README.md" "LICENSE" ".github*"
+)
+
+(
+    cd "${ROOT_DIR}"
+    sha256sum Image.gz AnyKernel3-pococ40-kernelsu.zip > SHA256SUMS.txt
+)
 
 echo ""
 echo "Build succeeded!"

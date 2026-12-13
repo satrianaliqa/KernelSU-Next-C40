@@ -3,5 +3,6 @@ out/
 toolchain/
 kernel/
 *.img
+*.zip
 Image.gz
 SHA256SUMS.txt
