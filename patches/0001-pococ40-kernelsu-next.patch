@@ -6539,7 +6539,7 @@ index 000000000..ec6f93123
 +#endif
 diff --git a/include/linux/susfs_def.h b/include/linux/susfs_def.h
 new file mode 100644
-index 000000000..762fb2f1c
+index 000000000..fd5dc1c60
 --- /dev/null
 +++ b/include/linux/susfs_def.h
 @@ -0,0 +1,172 @@
@@ -6695,21 +6695,21 @@ index 000000000..762fb2f1c
 +	clear_thread_flag(TIF_PROC_NO_SU);
 +}
 +
-+#define SUSFS_IS_INODE_SUS_MAP(inode) ({ \
-+	const struct inode *__susfs_inode = (inode); \
++#define SUSFS_IS_INODE_SUS_MAP(_inode) ({ \
++	const struct inode *__susfs_inode = (_inode); \
 +	(__susfs_inode && __susfs_inode->i_mapping && \
 +	 unlikely(test_bit(AS_FLAGS_SUS_MAP, &__susfs_inode->i_mapping->flags)) && \
 +	 susfs_is_current_proc_umounted_app()); \
 +})
 +
-+#define SUSFS_IS_INODE_OPEN_REDIRECT_WITHOUT_UID_CHECK(inode) ({ \
-+	const struct inode *__susfs_inode = (inode); \
++#define SUSFS_IS_INODE_OPEN_REDIRECT_WITHOUT_UID_CHECK(_inode) ({ \
++	const struct inode *__susfs_inode = (_inode); \
 +	(__susfs_inode && __susfs_inode->i_mapping && \
 +	 unlikely(test_bit(AS_FLAGS_OPEN_REDIRECT, &__susfs_inode->i_mapping->flags))); \
 +})
 +
-+#define SUSFS_IS_INODE_OPEN_REDIRECT(inode) ({ \
-+	const struct inode *__susfs_inode = (inode); \
++#define SUSFS_IS_INODE_OPEN_REDIRECT(_inode) ({ \
++	const struct inode *__susfs_inode = (_inode); \
 +	(__susfs_inode && __susfs_inode->i_mapping && \
 +	 unlikely(test_bit(AS_FLAGS_OPEN_REDIRECT, &__susfs_inode->i_mapping->flags)) && \
 +	 susfs_is_current_proc_umounted_app()); \
