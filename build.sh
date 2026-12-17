@@ -135,6 +135,8 @@ cp -f "${OUT_DIR}/arch/arm64/boot/Image.gz" "${ROOT_DIR}/Image.gz"
 echo "[6/6] Packaging AnyKernel3 zip @ ${AK3_COMMIT}..."
 AK3_DIR="${WORK_DIR}/AnyKernel3"
 clone_pinned "${AK3_REPO}" "${AK3_COMMIT}" "${AK3_DIR}"
+sed -i 's/^[[:space:]]*mount_apex;$/    : # mount_apex skipped (avoids TWRP losetup hang on frost)/' \
+    "${AK3_DIR}/META-INF/com/google/android/update-binary"
 rm -f "${AK3_DIR}/Image.gz" "${ROOT_DIR}/AnyKernel3-pococ40-kernelsu.zip"
 cp -f "${ROOT_DIR}/anykernel/anykernel.sh" "${AK3_DIR}/anykernel.sh"
 cp -f "${ROOT_DIR}/Image.gz" "${AK3_DIR}/Image.gz"
