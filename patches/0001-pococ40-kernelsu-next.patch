@@ -3244,10 +3244,10 @@ index b449f1865..9c58551d1 100644
  		utsname()->sysname,
  		utsname()->release,
 diff --git a/fs/proc_namespace.c b/fs/proc_namespace.c
-index 5b8d065fa..671de9983 100644
+index 5b8d065fa..63d72f85d 100644
 --- a/fs/proc_namespace.c
 +++ b/fs/proc_namespace.c
-@@ -12,12 +12,21 @@
+@@ -12,12 +12,22 @@
  #include <linux/security.h>
  #include <linux/fs_struct.h>
  #include <linux/sched/task.h>
@@ -3264,12 +3264,13 @@ index 5b8d065fa..671de9983 100644
 +#ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
 +extern struct static_key_false susfs_is_hide_sus_mnts_for_non_su_procs_enabled;
 +extern bool susfs_is_current_ksu_domain(void);
++extern int susfs_get_non_sus_mnt_id_from_mnt(struct mount *orig_mnt);
 +#endif // #ifdef CONFIG_KSU_SUSFS_SUS_MOUNT
 +
  static __poll_t mounts_poll(struct file *file, poll_table *wait)
  {
  	struct seq_file *m = file->private_data;
-@@ -239,6 +248,165 @@ static int show_vfsstat(struct seq_file *m, struct vfsmount *mnt)
+@@ -239,6 +249,165 @@ static int show_vfsstat(struct seq_file *m, struct vfsmount *mnt)
  	return err;
  }
  
@@ -3435,7 +3436,7 @@ index 5b8d065fa..671de9983 100644
  static int mounts_open_common(struct inode *inode, struct file *file,
  			      int (*show)(struct seq_file *, struct vfsmount *))
  {
-@@ -306,16 +474,34 @@ static int mounts_release(struct inode *inode, struct file *file)
+@@ -306,16 +475,34 @@ static int mounts_release(struct inode *inode, struct file *file)
  
  static int mounts_open(struct inode *inode, struct file *file)
  {
