@@ -20,7 +20,7 @@ Repositori ini dibuat agar siapa pun dapat:
 | **Hook Mode** | `CONFIG_KSU_MANUAL_HOOK=y` (Manual Hook) |
 | **Root Hiding** | `CONFIG_KSU_SUSFS=y` (`SUS_PATH`, `SUS_MOUNT`, `SUS_KSTAT`, `SPOOF_UNAME`, `SPOOF_CMDLINE_OR_BOOTCONFIG`, `HIDE_KSU_SUSFS_SYMBOLS`, `OPEN_REDIRECT`, `SUS_MAP`, `PRIORITY_UID_FILTER`, `ENABLE_LOG=n`) |
 | **Metamodule Support** | `CONFIG_OVERLAY_FS=y`, `CONFIG_TMPFS_XATTR=y`, `CONFIG_TMPFS_POSIX_ACL=y` |
-| **Network & ZRAM** | `TCP BBR` default (`CONFIG_TCP_CONG_BBR=y`, `CONFIG_NET_SCH_FQ=y`, `CONFIG_NET_SCH_FQ_CODEL=y`), `CONFIG_CRYPTO_LZ4HC=y` |
+| **Network & ZRAM** | `TCP BBR` + `fq` default qdisc (`CONFIG_TCP_CONG_BBR=y`, `CONFIG_DEFAULT_FQ=y`, `CONFIG_NET_SCH_FQ_CODEL=y`), `CONFIG_CRYPTO_LZ4HC=y` |
 | **Debug Log** | `CONFIG_KSU_DEBUG=n` & `CONFIG_KSU_SUSFS_ENABLE_LOG=n` (bebas spam log di `dmesg`) |
 
 ### Apa saja yang sudah di-patch?
@@ -40,8 +40,14 @@ Repositori ini dibuat agar siapa pun dapat:
    - **Catatan `adb shell su`:** Karena mode non-debug tidak otomatis memberi akses root ke `Shell (uid=2000)`, aktifkan toggle **Shell** di tab **Superuser** pada **KernelSU-Next Manager** jika ingin menggunakan `adb shell su`.
 4. **Auto-Retry Wi-Fi Probe (`icnss2`)**
    - Menambahkan mekanisme delayed retry probe di `drivers/soc/qcom/icnss2/` agar modul `qca_cld3_wlan.ko` bawaan ROM stock otomatis di-probe ulang saat boot jika gagal inisialisasi awal akibat race condition.
-5. **SUSFS v2.4.0 & Dukungan Metamodule**
+5. **SUSFS v2.4.0, Performa VFS & Dukungan Metamodule**
    - Mengintegrasikan `susfs4ksu` **v2.4.0** ke kernel Linux `5.4.242` (`include/linux/susfs*.h`, `fs/susfs.c`, VFS/proc/namespace/selinux hooks) dan `KernelSU-Next` tanpa mengubah layout struct KABI agar modul `.ko` stock `5.4.219` tetap kompatibel.
+   - **Perbaikan & Optimasi `r11`:**
+     - Memperbaiki race `dentry->d_inode` pada `LOOKUP_RCU` (`fs/namei.c`), kebocoran hash `open_redirect` + konsistensi `uid_scheme`, bug `ioprio` UID sendiri, `fs/proc/fd.c` `mnt_id` bypass, double-RCU wait, dan guard `sid == 0` di helper domain SELinux.
+     - Memangkas overhead global `getdents*` (`fs/readdir.c`) dengan mengecek `susfs_is_current_proc_umounted_app()` sekali per syscall sebelum `ilookup()`/`kern_path("/data")`.
+     - Single-pass parsing `/data/system/packages.list` di `susfs_parse_priority_app_names()`.
+     - Peningkatan stealth: `spoof_uname` untuk `/proc/version` & `/proc/sys/kernel/{osrelease,version}`, AVC log spoofing terpadu (`ssid` + `tsid`) tanpa spam `dmesg`, filter `/proc/kallsyms` yang diperluas, dan `override_creds()` untuk resolver internal.
+     - Mengaktifkan `CONFIG_NET_SCH_DEFAULT=y` + `CONFIG_DEFAULT_FQ=y` agar TCP BBR menggunakan `fq` pacing secara default.
    - Mengaktifkan `CONFIG_OVERLAY_FS=y`, `CONFIG_TMPFS_XATTR=y`, dan `CONFIG_TMPFS_POSIX_ACL=y` untuk dukungan metamodule (`meta-overlayfs` / `magic_mount`).
 
 ---
@@ -89,8 +95,8 @@ Repositori ini dibuat agar siapa pun dapat:
 Pastikan dependensi build kernel Linux standar tersedia (`git`, `curl`, `bc`, `bison`, `flex`, `make`, `python3`, `libssl-dev`, `libelf-dev`, `cpio`).
 
 ```bash
-git clone https://github.com/satrianaliqa/pococ40-kernelsu.git
-cd pococ40-kernelsu
+git clone https://github.com/satrianaliqa/KernelSU-Next-C40.git
+cd KernelSU-Next-C40
 chmod +x build.sh
 ./build.sh
 ```

@@ -155,7 +155,7 @@ index 9be09872..68c5e933 100644
  
  	ksu_sulog_init();
 diff --git a/kernel/extras.c b/kernel/extras.c
-index 1c512bc0..8058d6e9 100644
+index 1c512bc0..0d6b2759 100644
 --- a/kernel/extras.c
 +++ b/kernel/extras.c
 @@ -7,6 +7,7 @@
@@ -175,6 +175,15 @@ index 1c512bc0..8058d6e9 100644
  	if (err) {
  		pr_info("avc_spoof/get_sid: su_sid not found!\n");
  		return -1;
+@@ -90,7 +91,7 @@ int ksu_handle_slow_avc_audit(u32 *tsid)
+ 	// if tsid is su, we just replace it
+ 	// unsure if its enough, but this is how it is aye?
+ 	if (*tsid == su_sid) {
+-		pr_info("avc_spoof/slow_avc_audit: replacing su_sid: %u with priv_app_sid: %u\n", su_sid, priv_app_sid);
++		pr_debug("avc_spoof/slow_avc_audit: replacing su_sid: %u with priv_app_sid: %u\n", su_sid, priv_app_sid);
+ 		*tsid = priv_app_sid;
+ 	}
+ 
 diff --git a/kernel/feature/adb_root.c b/kernel/feature/adb_root.c
 index 57ae7977..1772d6f6 100644
 --- a/kernel/feature/adb_root.c
@@ -380,7 +389,7 @@ index 275dde8d..ef519a18 100644
  
  	return 0;
 diff --git a/kernel/feature/sucompat.c b/kernel/feature/sucompat.c
-index 27f84e11..2d5b2ff0 100644
+index 27f84e11..52f69fdf 100644
 --- a/kernel/feature/sucompat.c
 +++ b/kernel/feature/sucompat.c
 @@ -22,6 +22,12 @@
@@ -396,7 +405,7 @@ index 27f84e11..2d5b2ff0 100644
  
  #include "objsec.h"
  
-@@ -244,6 +250,67 @@ long ksu_handle_execveat_sucompat_user(const char __user **filename_user, int or
+@@ -244,6 +250,71 @@ long ksu_handle_execveat_sucompat_user(const char __user **filename_user, int or
  			true, regs);
  }
  
@@ -426,8 +435,10 @@ index 27f84e11..2d5b2ff0 100644
 +	if (unlikely(!strcmp(filename->name, KSUD_PATH))) {
 +		struct ksu_sulog_pending_event *pending_root = NULL;
 +
++#ifdef CONFIG_KSU_SUSFS_ENABLE_LOG
 +		pr_info("susfs: escape to root for init executing ksud: %d\n",
 +			current->pid);
++#endif
 +		pending_root = ksu_sulog_capture_root_execve_kern(
 +			filename->name, NULL, GFP_KERNEL);
 +		escape_to_root_for_init();
@@ -436,8 +447,10 @@ index 27f84e11..2d5b2ff0 100644
 +	}
 +
 +	if (likely(!is_sucompat_allowed_init_bin(filename->name))) {
++#ifdef CONFIG_KSU_SUSFS_ENABLE_LOG
 +		pr_info("susfs: mark no sucompat checks for pid: '%d', exec: '%s'\n",
 +			current->pid, filename->name);
++#endif
 +		susfs_set_current_proc_no_su();
 +		return 0;
 +	}
@@ -464,7 +477,7 @@ index 27f84e11..2d5b2ff0 100644
  int ksu_handle_execveat_sucompat(int *fd, struct filename **filename_ptr,
  				 void *__never_use_argv, void *__never_use_envp,
  				 int *__never_use_flags)
-@@ -251,32 +318,68 @@ int ksu_handle_execveat_sucompat(int *fd, struct filename **filename_ptr,
+@@ -251,32 +322,68 @@ int ksu_handle_execveat_sucompat(int *fd, struct filename **filename_ptr,
  	struct filename *filename;
  	const char su[] = SU_PATH;
  	static const char ksud_path[] = KSUD_PATH;
@@ -891,10 +904,10 @@ index 3ca346c1..d26f9628 100644
  
  #endif
 diff --git a/kernel/selinux/rules.c b/kernel/selinux/rules.c
-index c1d9d47b..dd6b3a98 100644
+index c1d9d47b..5f448043 100644
 --- a/kernel/selinux/rules.c
 +++ b/kernel/selinux/rules.c
-@@ -58,7 +58,11 @@ extern int avc_ss_reset(struct selinux_avc *avc, u32 seqno);
+@@ -58,17 +58,23 @@ extern int avc_ss_reset(struct selinux_avc *avc, u32 seqno);
  // reset avc cache table, otherwise the new rules will not take effect if already denied
  static void reset_avc_cache()
  {
@@ -906,7 +919,21 @@ index c1d9d47b..dd6b3a98 100644
  
  #if ((!defined(KSU_COMPAT_USE_SELINUX_STATE)) || \
  	LINUX_VERSION_CODE >= KERNEL_VERSION(6, 4, 0))
-@@ -225,6 +229,9 @@ void apply_kernelsu_rules()
+     avc_ss_reset(seqno);
+-    selnl_notify_policyload(seqno);
++    if (seqno)
++        selnl_notify_policyload(seqno);
+     selinux_status_update_policyload(seqno);
+ #else
+     struct selinux_avc *avc = selinux_state.avc;
+     avc_ss_reset(avc, seqno);
+-    selnl_notify_policyload(seqno);
++    if (seqno)
++        selnl_notify_policyload(seqno);
+     selinux_status_update_policyload(&selinux_state, seqno);
+ #endif
+     selinux_xfrm_notify_policyload();
+@@ -225,6 +231,9 @@ void apply_kernelsu_rules()
  	synchronize_rcu();
  	ksu_destroy_sepolicy(old_pol);
  
@@ -916,7 +943,7 @@ index c1d9d47b..dd6b3a98 100644
  	reset_avc_cache();
  out_unlock:
  	mutex_unlock(&selinux_state.policy_mutex);
-@@ -283,6 +290,9 @@ do_stop_machine:
+@@ -283,6 +292,9 @@ do_stop_machine:
  
  out_reset_avc:
  	smp_mb();
@@ -926,7 +953,7 @@ index c1d9d47b..dd6b3a98 100644
  	reset_avc_cache();
  #endif
  }
-@@ -649,6 +659,9 @@ int handle_sepolicy(void __user *user_data, u64 data_len)
+@@ -649,6 +661,9 @@ int handle_sepolicy(void __user *user_data, u64 data_len)
  	synchronize_rcu();
  	ksu_destroy_sepolicy(old_pol);
  
@@ -936,7 +963,7 @@ index c1d9d47b..dd6b3a98 100644
  	reset_avc_cache();
  	ret = success_cmd_count;
  	goto out_unlock;
-@@ -810,6 +823,9 @@ out_done:
+@@ -810,6 +825,9 @@ out_done:
  		goto out_free;
  
  	smp_mb();
@@ -947,7 +974,7 @@ index c1d9d47b..dd6b3a98 100644
  	ret = success_cmd_count;
  
 diff --git a/kernel/selinux/selinux.c b/kernel/selinux/selinux.c
-index 258ca819..37727433 100644
+index 258ca819..8ae2ab3f 100644
 --- a/kernel/selinux/selinux.c
 +++ b/kernel/selinux/selinux.c
 @@ -285,3 +285,94 @@ void escape_to_root_for_adb_root(void)
@@ -1021,19 +1048,19 @@ index 258ca819..37727433 100644
 +}
 +
 +bool susfs_is_current_zygote_domain(void) {
-+    return unlikely(current_sid() == susfs_zygote_sid);
++    return unlikely(susfs_zygote_sid && current_sid() == susfs_zygote_sid);
 +}
 +
 +bool susfs_is_current_zygote_next_domain(void) {
-+    return unlikely(current_sid() == susfs_zygote_next_sid);
++    return unlikely(susfs_zygote_next_sid && current_sid() == susfs_zygote_next_sid);
 +}
 +
 +bool susfs_is_current_ksu_domain(void) {
-+    return unlikely(current_sid() == susfs_ksu_sid);
++    return unlikely(susfs_ksu_sid && current_sid() == susfs_ksu_sid);
 +}
 +
 +bool susfs_is_current_init_domain(void) {
-+    return unlikely(current_sid() == susfs_init_sid);
++    return unlikely(susfs_init_sid && current_sid() == susfs_init_sid);
 +}
 +
 +void susfs_set_batch_sid(void)

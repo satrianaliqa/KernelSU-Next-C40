@@ -9,21 +9,48 @@ TOOLCHAIN_DIR="${ROOT_DIR}/toolchain/clang-r416183b"
 
 KERNEL_REPO="https://github.com/MiCode/Xiaomi_Kernel_OpenSource.git"
 KERNEL_BRANCH="frost-r-oss"
+KERNEL_COMMIT="47cd8bd80c2c910ed35feadf16e41785fd114603"
 KSU_REPO="https://github.com/KernelSU-Next/KernelSU-Next.git"
-KSU_COMMIT="e3292239"
+KSU_COMMIT="e3292239f3b8384cc52bdc6f23995d643271a7ce"
 AK3_REPO="https://github.com/osm0sis/AnyKernel3.git"
+AK3_COMMIT="41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1"
 CLANG_GIT_REPO="https://github.com/LineageOS/android_prebuilts_clang_kernel_linux-x86_clang-r416183b.git"
+CLANG_COMMIT="54220fd601050b350b2af7adc913089ebf0e7aed"
 CLANG_URL="https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/android12-release/clang-r416183b.tar.gz"
 
 JOBS="${JOBS:-$(nproc)}"
 
+clone_pinned() {
+    local url="$1"
+    local sha="$2"
+    local dir="$3"
+    local branch="${4:-}"
+
+    if [ ! -d "${dir}/.git" ]; then
+        mkdir -p "${dir}"
+        git init -q "${dir}"
+        git -C "${dir}" remote add origin "${url}"
+    fi
+    if ! git -C "${dir}" cat-file -e "${sha}^{commit}" 2>/dev/null; then
+        if ! git -C "${dir}" fetch --depth=1 origin "${sha}"; then
+            if [ -n "${branch}" ]; then
+                git -C "${dir}" fetch --depth=1 origin "${branch}"
+            else
+                git -C "${dir}" fetch origin
+            fi
+        fi
+    fi
+    git -C "${dir}" checkout -f "${sha}"
+}
+
 mkdir -p "${WORK_DIR}" "${OUT_DIR}" "${ROOT_DIR}/toolchain"
 
 if [ ! -d "${TOOLCHAIN_DIR}/bin" ]; then
-    echo "[1/6] Downloading AOSP clang-r416183b..."
+    echo "[1/6] Downloading AOSP clang-r416183b @ ${CLANG_COMMIT}..."
     rm -rf "${TOOLCHAIN_DIR}"
-    if ! git clone --depth=1 "${CLANG_GIT_REPO}" "${TOOLCHAIN_DIR}"; then
+    if ! clone_pinned "${CLANG_GIT_REPO}" "${CLANG_COMMIT}" "${TOOLCHAIN_DIR}"; then
         echo "GitHub mirror failed, falling back to android.googlesource.com..."
+        rm -rf "${TOOLCHAIN_DIR}"
         mkdir -p "${TOOLCHAIN_DIR}"
         curl -fL --retry 3 --retry-delay 5 "${CLANG_URL}" -o "${WORK_DIR}/clang-r416183b.tar.gz"
         tar -xzf "${WORK_DIR}/clang-r416183b.tar.gz" -C "${TOOLCHAIN_DIR}"
@@ -34,30 +61,24 @@ else
 fi
 
 if [ ! -d "${KERNEL_DIR}/.git" ]; then
-    echo "[2/5] Cloning Xiaomi frost-r-oss kernel source..."
-    git clone --depth=1 -b "${KERNEL_BRANCH}" "${KERNEL_REPO}" "${KERNEL_DIR}"
+    echo "[2/6] Cloning Xiaomi frost-r-oss kernel source @ ${KERNEL_COMMIT}..."
+    clone_pinned "${KERNEL_REPO}" "${KERNEL_COMMIT}" "${KERNEL_DIR}" "${KERNEL_BRANCH}"
 else
-    echo "[2/5] Using existing kernel source at ${KERNEL_DIR}"
+    echo "[2/6] Resetting existing kernel source to ${KERNEL_COMMIT}..."
+    clone_pinned "${KERNEL_REPO}" "${KERNEL_COMMIT}" "${KERNEL_DIR}" "${KERNEL_BRANCH}"
+    git -C "${KERNEL_DIR}" clean -fd -e KernelSU-Next -e drivers/kernelsu
 fi
 
-if [ ! -d "${KERNEL_DIR}/KernelSU-Next/.git" ]; then
-    echo "[3/5] Cloning KernelSU-Next @ ${KSU_COMMIT}..."
-    git clone "${KSU_REPO}" "${KERNEL_DIR}/KernelSU-Next"
-fi
-git -C "${KERNEL_DIR}/KernelSU-Next" checkout -f "${KSU_COMMIT}"
+echo "[3/6] Preparing KernelSU-Next @ ${KSU_COMMIT}..."
+clone_pinned "${KSU_REPO}" "${KSU_COMMIT}" "${KERNEL_DIR}/KernelSU-Next"
+git -C "${KERNEL_DIR}/KernelSU-Next" clean -fd
 ln -sfn ../KernelSU-Next/kernel "${KERNEL_DIR}/drivers/kernelsu"
 
-echo "[4/5] Applying POCO C40 + KernelSU-Next + SUSFS patches..."
-if git -C "${KERNEL_DIR}" apply --check "${ROOT_DIR}/patches/0001-pococ40-kernelsu-next.patch" 2>/dev/null; then
-    git -C "${KERNEL_DIR}" apply "${ROOT_DIR}/patches/0001-pococ40-kernelsu-next.patch"
-else
-    echo "Kernel patch already applied (or clean check skipped)."
-fi
-if git -C "${KERNEL_DIR}/KernelSU-Next" apply --check "${ROOT_DIR}/patches/0002-kernelsu-next-susfs.patch" 2>/dev/null; then
-    git -C "${KERNEL_DIR}/KernelSU-Next" apply "${ROOT_DIR}/patches/0002-kernelsu-next-susfs.patch"
-else
-    echo "KernelSU-Next SUSFS patch already applied (or clean check skipped)."
-fi
+echo "[4/6] Applying POCO C40 + KernelSU-Next + SUSFS patches..."
+git -C "${KERNEL_DIR}" apply --check "${ROOT_DIR}/patches/0001-pococ40-kernelsu-next.patch"
+git -C "${KERNEL_DIR}" apply "${ROOT_DIR}/patches/0001-pococ40-kernelsu-next.patch"
+git -C "${KERNEL_DIR}/KernelSU-Next" apply --check "${ROOT_DIR}/patches/0002-kernelsu-next-susfs.patch"
+git -C "${KERNEL_DIR}/KernelSU-Next" apply "${ROOT_DIR}/patches/0002-kernelsu-next-susfs.patch"
 
 export PATH="${TOOLCHAIN_DIR}/bin:${PATH}"
 MAKE_ARGS=(
@@ -74,10 +95,12 @@ MAKE_ARGS=(
     STRIP=llvm-strip
     LLVM=1
     LLVM_IAS=1
+    KBUILD_BUILD_USER=builder
+    KBUILD_BUILD_HOST=mi-server
     KCFLAGS="-Wno-error -Wno-strict-prototypes -Wno-vla-extension"
 )
 
-echo "[5/5] Configuring & compiling Image.gz (-j${JOBS})..."
+echo "[5/6] Configuring & compiling Image.gz (-j${JOBS})..."
 make "${MAKE_ARGS[@]}" gki_defconfig
 (
     cd "${KERNEL_DIR}"
@@ -88,15 +111,30 @@ make "${MAKE_ARGS[@]}" gki_defconfig
         "${ROOT_DIR}/configs/ksu-next.fragment"
 )
 make "${MAKE_ARGS[@]}" olddefconfig
+
+for cfg in \
+    "CONFIG_KSU=y" \
+    "CONFIG_KSU_MANUAL_HOOK=y" \
+    "CONFIG_KSU_SUSFS=y" \
+    "CONFIG_SHADOW_CALL_STACK=y" \
+    "CONFIG_OVERLAY_FS=y" \
+    "CONFIG_DEFAULT_BBR=y" \
+    "CONFIG_DEFAULT_FQ=y" \
+    "CONFIG_CRYPTO_LZ4HC=y" \
+    "# CONFIG_KSU_SUSFS_ENABLE_LOG is not set"; do
+    if ! grep -Fxq "${cfg}" "${OUT_DIR}/.config"; then
+        echo "ERROR: Expected config '${cfg}' missing after olddefconfig!" >&2
+        exit 1
+    fi
+done
+
 make -j"${JOBS}" "${MAKE_ARGS[@]}" Image.gz
 
 cp -f "${OUT_DIR}/arch/arm64/boot/Image.gz" "${ROOT_DIR}/Image.gz"
 
-echo "[6/6] Packaging AnyKernel3 zip..."
+echo "[6/6] Packaging AnyKernel3 zip @ ${AK3_COMMIT}..."
 AK3_DIR="${WORK_DIR}/AnyKernel3"
-if [ ! -d "${AK3_DIR}/.git" ]; then
-    git clone --depth=1 "${AK3_REPO}" "${AK3_DIR}"
-fi
+clone_pinned "${AK3_REPO}" "${AK3_COMMIT}" "${AK3_DIR}"
 rm -f "${AK3_DIR}/Image.gz" "${ROOT_DIR}/AnyKernel3-pococ40-kernelsu.zip"
 cp -f "${ROOT_DIR}/anykernel/anykernel.sh" "${AK3_DIR}/anykernel.sh"
 cp -f "${ROOT_DIR}/Image.gz" "${AK3_DIR}/Image.gz"
