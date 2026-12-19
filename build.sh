@@ -38,6 +38,8 @@ MAKE_ARGS=(
     LLVM_IAS=1
     KBUILD_BUILD_USER=builder
     KBUILD_BUILD_HOST=mi-server
+    KSU_VERSION_OVERRIDE=33313
+    KSU_VERSION_TAG_OVERRIDE=v3.4.0-legacy
     KCFLAGS="-Wno-error -Wno-strict-prototypes -Wno-vla-extension"
 )
 
