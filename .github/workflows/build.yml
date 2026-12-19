@@ -1,0 +1,35 @@
+name: Build POCO C40 KernelSU-Next (Offline Archive)
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout offline master archive
+        uses: actions/checkout@v4
+        with:
+          ref: master
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            bc bison build-essential cpio curl flex git libelf-dev \
+            libssl-dev python3 tar xz-utils zip zlib1g-dev
+
+      - name: Build Image.gz & AnyKernel3 zip (offline)
+        run: bash ./build.sh
+
+      - name: Upload Image.gz & AnyKernel3 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pococ40-kernelsu-offline-Image.gz
+          path: |
+            Image.gz
+            AnyKernel3-pococ40-kernelsu.zip
+            SHA256SUMS.txt

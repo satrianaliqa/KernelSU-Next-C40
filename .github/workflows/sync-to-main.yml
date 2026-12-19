@@ -1,0 +1,50 @@
+name: Sync master -> main (Minify)
+
+permissions:
+  contents: write
+
+on:
+  push:
+    branches: [ master ]
+    paths:
+      - 'configs/**'
+      - 'anykernel/**'
+      - 'patches/**'
+      - 'kernel/**'
+
+jobs:
+  sync:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout master
+        uses: actions/checkout@v4
+        with:
+          ref: master
+          path: master-src
+
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main-dst
+
+      - name: Sync minified build-kit files to main
+        run: |
+          set -euo pipefail
+          rm -rf main-dst/configs main-dst/anykernel main-dst/patches
+          cp -a master-src/configs main-dst/configs
+          cp -a master-src/anykernel main-dst/anykernel
+          cp -a master-src/patches main-dst/patches
+
+          cd main-dst
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "No changes to sync to main."
+            exit 0
+          fi
+
+          git add configs anykernel patches
+          git commit -m "chore: sync minified build-kit from master"
+          git push origin main
